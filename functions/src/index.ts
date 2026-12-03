@@ -151,7 +151,12 @@ export const uploadAttachment = onCall(
     if (uploaderRoles.length === 0) {
       throw new HttpsError('permission-denied', 'You must have a council role to upload attachments.');
     }
-    const { name, content, mimeType } = request.data;
+    // The form sends `mimetype` (lower case); accept both spellings so the type is not silently dropped.
+    const { name, content } = request.data;
+    const mimeType: string = request.data.mimeType ?? request.data.mimetype ?? 'application/octet-stream';
+    if (typeof name !== 'string' || name.length === 0) {
+      throw new HttpsError('invalid-argument', 'Attachment name is required.');
+    }
     // `content` is caller-controlled JSON. Buffer.from() treats any object with a numeric `length` as an array-like and
     // allocates that many bytes, so {"length": 500000000} would allocate ~500 MB before the size check below runs.
     // A base64 string is the only valid payload.
