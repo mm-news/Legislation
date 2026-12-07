@@ -29,6 +29,18 @@ export function getCurrentReign() {
   return getReign(new Date());
 }
 
+// '81-1' → '0811': the reign as the first four digits of a 文號.
+export function getReignCode(reign: string) {
+  return reign.replace('-', '').padStart(4, '0');
+}
+
+// The ROC (民國) date of `date` in Taiwan, as YYYMMDD: 2026-12-04 → '1151204'. Read in Asia/Taipei explicitly, since Cloud Functions run in UTC.
+export function getRocDate(date: Date) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+  const part = (type: string) => parts.find((p) => p.type === type)!.value;
+  return `${parseInt(part('year')) - 1911}${part('month')}${part('day')}`;
+}
+
 export function convertToChineseDay(day: number) {
   return ['日', '一', '二', '三', '四', '五', '六', '日'][day];
 }

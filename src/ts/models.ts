@@ -12,7 +12,12 @@ export interface Legislation {
 }
 
 export interface Document {
-  idNumber: string; //e.g. 07620000001，1.公文之文號,由十二碼組成,前三碼為屆次,第四碼為期間次,第五碼為部門碼,第六、七碼為機關碼,第八碼為該公文類型,後四碼為流水號。
+  // The 文號, in one of three forms (see documentIdScheme):
+  // - legacy, e.g. 076210000001: 十二碼，前三碼為屆次，第四碼為期間次，第五碼為部門碼，第六、七碼為機關碼，第八碼為該公文類型，後四碼為流水號。
+  // - reign-serial (法庭文書), e.g. 0811001: 四碼屆期 + 三碼流水號，依字首（政判字、憲判字、政文字…）各自計數。
+  // - date (評決字), e.g. 1151204: 建立當天（臺灣時間）的民國年月日；同日第二份起加 -2、-3…
+  // Documents can also carry a hand-edited number (編輯公文字號), so none of these is guaranteed.
+  idNumber: string;
   idPrefix: string; //e.g. 建班主公字
   reign: string; //e.g. 79-1
   subject: string;
@@ -552,6 +557,40 @@ export class DocumentType {
     public judicialCommitteeOnly: boolean = false,
     public icon?: string,
   ) {}
+}
+
+// How generateDocumentId (functions/src/index.ts) numbers a new document of this type. Shared with the app so the two cannot disagree.
+//   date          評議委員會決議: the ROC date it was created on, e.g. 評決字第1151204號
+//   reign-serial  法庭文書: 4-digit reign + 3-digit serial counted per idPrefix, e.g. 政判字第0811001號
+//   legacy        everything else: the 12-digit 文號 described on Document.idNumber
+export type DocumentIdScheme = 'date' | 'reign-serial' | 'legacy';
+
+const REIGN_SERIAL_TYPES = new Set([
+  DocumentType.CourtVerdict.firebase,
+  DocumentType.CourtReviewReport1.firebase,
+  DocumentType.CourtReviewReport2.firebase,
+  DocumentType.CourtReviewReport3.firebase,
+  DocumentType.CourtNotification.firebase,
+  DocumentType.CourtDocuments.firebase,
+  DocumentType.CourtScrolls.firebase,
+  DocumentType.CourtAppeals.firebase,
+  DocumentType.CourtProsecutions.firebase,
+]);
+
+export function documentIdScheme(type: DocumentType): DocumentIdScheme {
+  if (type.firebase === DocumentType.JudicialCommitteeDecision.firebase) return 'date';
+  if (REIGN_SERIAL_TYPES.has(type.firebase)) return 'reign-serial';
+  return 'legacy';
+}
+
+// The 字 part of a new document's ID (everything before 第). The serial of a reign-serial document is counted per this prefix.
+export function documentIdPrefix(fromSpecific: DocumentSpecificIdentity, type: DocumentType): string {
+  if (type.firebase === DocumentType.JudicialCommitteeDecision.firebase) return '評決字';
+  if (!type.judicialCommitteeOnly) return fromSpecific.generic.prefix + fromSpecific.prefix + type.prefix + '字';
+  if (type.firebase === DocumentType.JudicialCommitteeExplanation.firebase) return type.prefix + '字';
+  // A 啟字 is keyed by its case number, 政字第N號 / 憲字第N號.
+  if (type.firebase === DocumentType.CourtProsecutions.firebase) return fromSpecific.prefix + '字';
+  return fromSpecific.prefix + type.prefix + '字';
 }
 
 // Returns a shallow copy: this runs inside documentConverter.toFirestore on whatever object was

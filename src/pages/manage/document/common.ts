@@ -1,5 +1,5 @@
 import * as models from 'src/ts/models.ts';
-import { DocumentConfidentiality, DocumentSpecificIdentity, DocumentType } from 'src/ts/models.ts';
+import { DocumentConfidentiality, DocumentSpecificIdentity, documentIdPrefix } from 'src/ts/models.ts';
 import { documentsCollection } from 'src/ts/model-converters.ts';
 import { generateDocumentIdNumber } from 'src/ts/utils.ts';
 import { getCurrentReign } from 'src/ts/shared-utils.ts';
@@ -48,17 +48,7 @@ export function getEmptyDocument() {
 }
 
 export async function create(adding: models.Document, template = true) {
-  if (adding.type.judicialCommitteeOnly) {
-    if (adding.type.firebase == DocumentType.JudicialCommitteeExplanation.firebase) {
-      adding.idPrefix = adding.type.prefix + '字';
-    } else if (adding.type.firebase == DocumentType.CourtProsecutions.firebase) {
-      adding.idPrefix = adding.fromSpecific.prefix + '字';
-    } else {
-      adding.idPrefix = adding.fromSpecific.prefix + adding.type.prefix + '字';
-    }
-  } else {
-    adding.idPrefix = adding.fromSpecific.generic.prefix + adding.fromSpecific.prefix + adding.type.prefix + '字';
-  }
+  adding.idPrefix = documentIdPrefix(adding.fromSpecific, adding.type);
   adding.createdAt = new Date();
   adding.publishedAt = null;
   switch (adding.type.firebase) {

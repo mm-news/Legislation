@@ -31,8 +31,8 @@ export { submitAmendmentRequest, resolveAmendmentRequest } from './amendments';
 export { recordDocumentHistory, revertDocument } from './history';
 import { isLegacySteward } from './history';
 import * as utf8 from 'utf8';
-import { DocumentSpecificIdentity, DocumentType, User } from '../../src/ts/models';
-import { convertToChineseDay, getCurrentReign } from '../../src/ts/shared-utils';
+import { DocumentSpecificIdentity, DocumentType, User, documentIdPrefix, documentIdScheme } from '../../src/ts/models';
+import { convertToChineseDay, getCurrentReign, getReignCode, getRocDate } from '../../src/ts/shared-utils';
 export { listDocumentHistory } from './history';
 export { threadLawsuit, backfillLawsuitRoots } from './lawsuits';
 export { mcp } from './mcp';
@@ -448,7 +448,7 @@ export const lookupUsersByEmail = onCall(globalFunctionOptions, async (request) 
 // a client from listing the documents collection — an unconstrained list query would expose
 // confidential, unpublished documents — so the next serial number is computed here with the Admin
 // SDK (which bypasses rules) and ONLY the generated number string is returned, never any document
-// data. Mirrors the previous client-side src/ts/utils.ts generateDocumentIdNumber logic.
+// data. Which form the number takes is documentIdScheme() in src/ts/models.ts.
 export const generateDocumentId = onCall(globalFunctionOptions, async (request) => {
   if (request.auth == null) {
     throw new HttpsError('unauthenticated', 'Must be authenticated.');
@@ -460,10 +460,38 @@ export const generateDocumentId = onCall(globalFunctionOptions, async (request) 
     throw new HttpsError('invalid-argument', 'Unknown or missing fromSpecific/type.');
   }
 
-  let r = getCurrentReign().replace('-', '');
-  if (r.length === 3) {
-    r = '0' + r;
+  const scheme = documentIdScheme(docType);
+  const idPrefix = documentIdPrefix(specific, docType);
+  const taken = async (idNumber: string) => (await db.collection('documents').doc(`${idPrefix}第${idNumber}號`).get()).exists;
+
+  if (scheme === 'date') {
+    // 評決字第1151204號; a second decision the same day is 1151204-2, then -3…
+    const base = getRocDate(new Date());
+    let idNumber = base;
+    for (let n = 2; await taken(idNumber); n++) idNumber = `${base}-${n}`;
+    return { idNumber };
   }
+
+  if (scheme === 'reign-serial') {
+    // 政判字第0811001號: the serial is counted per idPrefix (政文字 is shared by 法庭文書-文 and the three 審查報告), within the reign. An
+    // equality on idPrefix alone is served by its single-field index; the reign is picked out here. Exactly three digits, so the 12-digit
+    // numbers these types were given before (which start with the same reign code) and hand-edited ones are not counted.
+    const reignCode = getReignCode(getCurrentReign());
+    const pattern = new RegExp(`^${reignCode}(\\d{3})$`);
+    const snapshot = await db.collection('documents').where('idPrefix', '==', idPrefix).select('idNumber').get();
+    let last = 0;
+    for (const d of snapshot.docs) {
+      const match = pattern.exec(String(d.get('idNumber') ?? ''));
+      if (match) last = Math.max(last, parseInt(match[1]!));
+    }
+    let idNumber: string;
+    // A key can be taken without its idNumber saying so (a document moved by an ID edit keeps its old fields), so check the key itself.
+    do idNumber = reignCode + (++last).toString().padStart(3, '0');
+    while (await taken(idNumber));
+    return { idNumber };
+  }
+
+  const r = getReignCode(getCurrentReign());
   const target = specific.shareIdWith ?? specific;
   let s = r + target.generic.code + target.code;
   const sharedFrom = [target.firebase];
