@@ -427,7 +427,7 @@ export class DocumentType {
 // How generateDocumentId (functions/src/documents.ts) numbers a new document of this type. Shared with the app so the two cannot disagree.
 //   date          評議委員會決議: the ROC date it was created on, e.g. 評決字第1151204號
 //   reign-serial  法庭文書: 4-digit reign + 3-digit serial counted per idPrefix, e.g. 政判字第0811001號
-//   legacy        everything else: the 12-digit 文號 described on Document.idNumber
+//   legacy        everything else: the 11-digit 文號 described on Document.idNumber
 export type DocumentIdScheme = 'date' | 'reign-serial' | 'legacy';
 
 const REIGN_SERIAL_TYPES = new Set([

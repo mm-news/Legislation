@@ -217,7 +217,7 @@ export const generateDocumentId = onCall(globalFunctionOptions, async (request) 
 
   if (scheme === 'reign-serial') {
     // 政判字第0811001號: the serial is counted per idPrefix (政文字 is shared by 法庭文書-文 and the three 審查報告), within the reign. An
-    // equality on idPrefix alone is served by its single-field index; the reign is picked out here. Exactly three digits, so the 12-digit
+    // equality on idPrefix alone is served by its single-field index; the reign is picked out here. Exactly three digits, so the 11-digit
     // numbers these types were given before (which start with the same reign code) and hand-edited ones are not counted.
     const reignCode = getReignCode(getCurrentReign());
     const pattern = new RegExp(`^${reignCode}(\\d{3})$`);

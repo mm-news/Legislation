@@ -16,7 +16,7 @@ export interface Legislation {
 
 export interface Document {
   // The 文號, in one of three forms (see documentIdScheme):
-  // - legacy, e.g. 076210000001: 十二碼，前三碼為屆次，第四碼為期間次，第五碼為部門碼，第六、七碼為機關碼，第八碼為該公文類型，後四碼為流水號。
+  // - legacy, e.g. 07620000001: 十一碼，前三碼為屆次，第四碼為期間次，第五碼為部門碼，第六、七碼為機關碼，後四碼為流水號（依發文機關與公文類型各自計數）。
   // - reign-serial (法庭文書), e.g. 0811001: 四碼屆期 + 三碼流水號，依字首（政判字、憲判字、政文字…）各自計數。
   // - date (評決字), e.g. 1151204: 建立當天（臺灣時間）的民國年月日；同日第二份起加 -2、-3…
   // Documents can also carry a hand-edited number (編輯公文字號), so none of these is guaranteed.
